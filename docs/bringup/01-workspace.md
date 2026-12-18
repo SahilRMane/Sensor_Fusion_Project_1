@@ -29,9 +29,13 @@ Project env: LeRobot 0.7.0, MuJoCo 3.17.0, OpenCV 4.13.0, Python 3.12, ROS 2 Jaz
 ## Pass-through tasks
 
 `pixi run elbo <task>` and `pixi run lr <task>` run a submodule's own task in its own environment, through
-`scripts/in-submodule`. That script removes this project's activation (PYTHONPATH, ROS and CMake paths, its
-bin folder) first: a plain nested `pixi run` keeps it, and two environments mix. See
-[week-01 learning notes](../learning/week-01.md), errors 3–5.
+`scripts/in-submodule`. A plain nested `pixi run` keeps this project's activation, and two environments mix.
+The script removes that activation first:
+- this env's entries in PATH, PYTHONPATH and the ROS, CMake, library and XDG path variables, keeping the
+  entries you had before activation;
+- this env's ROS and CMake settings.
+
+It keeps ELBO_ROS_WS on purpose. See [week-01 learning notes](../learning/week-01.md), errors 3–5.
 
 ## Fixes made during bring-up
 

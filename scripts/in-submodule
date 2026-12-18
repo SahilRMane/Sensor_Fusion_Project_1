@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
-# Run a submodule's pixi task (or command) without this project's environment leaking into it.
-# Usage: scripts/in-submodule <manifest> <task-or-command> [args...]
-# A nested `pixi run` keeps the outer activation: this project's PYTHONPATH, ROS paths and bin folder would
-# mix two environments (seen: elbo's ROS pytests dropped, evdev built with this env's compiler).
+# Run a submodule's pixi task without this project's environment leaking into it.
+# Usage: scripts/in-submodule <manifest> <task> [args...]   (ad-hoc commands also work, but run from here)
+# A nested `pixi run` keeps the outer activation: this project's PYTHONPATH, ROS and CMake settings and bin
+# folder would mix two environments (seen: elbo's ROS pytests dropped, evdev built with this env's compiler).
+# ELBO_ROS_WS is kept on purpose: it points elbo_lerobot at the elbo submodule (local.env still wins).
 set -euo pipefail
 manifest="$1"
 shift
 pixi="${PIXI_EXE:-pixi}"
+
 if [ -n "${CONDA_PREFIX:-}" ]; then
-  PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v -F "$CONDA_PREFIX" | paste -sd: -)"
+  # Path-like variables: drop only this env's entries, keep what the user had before activation.
+  for var in PATH LD_LIBRARY_PATH LIBRARY_PATH PYTHONPATH AMENT_PREFIX_PATH CMAKE_PREFIX_PATH XDG_DATA_DIRS \
+             XML_CATALOG_FILES; do
+    value="${!var-}"
+    kept="$(printf '%s' "$value" | tr ':' '\n' | grep -v -x -F "$CONDA_PREFIX" | grep -v -F "$CONDA_PREFIX/" \
+            | paste -sd: - || true)"
+    if [ -n "$kept" ]; then export "$var=$kept"; else unset "$var"; fi
+  done
+  # Variables only this project's activation sets.
+  unset CONDA_PREFIX CONDA_DEFAULT_ENV CONDA_SHLVL CMAKE_GENERATOR GEM_HOME PYTHONNOUSERSITE UV_HTTP_TIMEOUT \
+        ROS_DISTRO ROS_VERSION ROS_PYTHON_VERSION ROS_OS_OVERRIDE ROS_AUTOMATIC_DISCOVERY_RANGE ROS_ETC_DIR \
+        XDG_DATA_DIRS_CONDA_BACKUP
 fi
-exec env -u PYTHONPATH -u AMENT_PREFIX_PATH -u CMAKE_PREFIX_PATH -u LD_LIBRARY_PATH -u LIBRARY_PATH \
-  -u CONDA_PREFIX -u CONDA_DEFAULT_ENV -u CONDA_SHLVL -u ROS_ETC_DIR -u XML_CATALOG_FILES \
-  PATH="$PATH" "$pixi" run --manifest-path "$manifest" "$@"
+exec "$pixi" run --manifest-path "$manifest" "$@"
