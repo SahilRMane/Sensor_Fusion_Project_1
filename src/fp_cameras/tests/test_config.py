@@ -6,10 +6,10 @@ import yaml
 from fp_cameras.config import CameraConfig, check_against_calibration, load_camera_config, to_lerobot_cameras
 
 BY_ID = "/dev/v4l/by-id/usb-Innomaker_U20CAM-720P_{}-video-index0"
+BY_PATH = "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:2:1.0-video-index0"  # has colons
 CAMS = {
     "wrist_left": CameraConfig("wrist_left", "opencv", BY_ID.format("L"), None, 640, 480, 30),
-    "wrist_right": CameraConfig("wrist_right", "opencv", BY_ID.format("R"), None, 640, 480, 30),
-    "scene_webcam": CameraConfig("scene_webcam", "opencv", "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:2:1.0-video-index0", None, 640, 480, 30),
+    "wrist_right": CameraConfig("wrist_right", "opencv", BY_PATH, None, 640, 480, 30),
     "scene_d435": CameraConfig("scene_d435", "intelrealsense", None, "123456789", 640, 480, 30, use_depth=True),
 }
 
@@ -35,9 +35,17 @@ def test_rejects_unstable_device_paths(tmp_path):
         load_camera_config(write_config(tmp_path, cams))
 
 
-def test_requires_the_four_cameras(tmp_path):
-    cams = {k: v for k, v in CAMS.items() if k != "scene_d435"}
-    with pytest.raises(ValueError, match="scene_d435"):
+def test_the_study_has_three_cameras():
+    # Two wrist cameras and the D435. The scene webcam was dropped on 2026-12-18 (sensor necessity check).
+    from fp_cameras.config import REQUIRED
+
+    assert REQUIRED == ("wrist_left", "wrist_right", "scene_d435")
+
+
+@pytest.mark.parametrize("name", ["wrist_left", "wrist_right", "scene_d435"])
+def test_requires_each_of_the_three_cameras(tmp_path, name):
+    cams = {k: v for k, v in CAMS.items() if k != name}
+    with pytest.raises(ValueError, match=f"missing cameras {name}"):
         load_camera_config(write_config(tmp_path, cams))
 
 
@@ -68,7 +76,7 @@ def test_lerobot_string_parses_back_to_the_same_cameras():
     parsed = yaml.safe_load(to_lerobot_cameras(CAMS))
     assert set(parsed) == set(CAMS)
     assert parsed["scene_d435"]["serial_number_or_name"] == "123456789"  # stays a string, not an int
-    assert parsed["wrist_right"]["index_or_path"] == BY_ID.format("R")
+    assert parsed["wrist_right"]["index_or_path"] == BY_PATH
 
 
 def test_lerobot_cli_accepts_the_string():
@@ -87,8 +95,8 @@ def test_lerobot_cli_accepts_the_string():
 
     args = ["--robot.type=elbo_follower", "--robot.port=/dev/null", f"--robot.cameras={to_lerobot_cameras(CAMS)}"]
     cameras = draccus.parse(Cli, args=args).robot.cameras
-    assert isinstance(cameras["scene_webcam"], OpenCVCameraConfig)
-    assert str(cameras["scene_webcam"].index_or_path) == CAMS["scene_webcam"].device  # by-path has colons
+    assert isinstance(cameras["wrist_right"], OpenCVCameraConfig)
+    assert str(cameras["wrist_right"].index_or_path) == BY_PATH  # by-path has colons
     assert isinstance(cameras["scene_d435"], RealSenseCameraConfig)
     assert cameras["scene_d435"].serial_number_or_name == "123456789" and cameras["scene_d435"].use_depth
 
@@ -164,3 +172,10 @@ def test_elbo_lerobot_env_can_open_every_camera_kind():
     )
     subprocess.run(["bash", "scripts/in-submodule", "elbo_lerobot/pixi.toml", "python", "-c", code],
                    cwd=root, check=True, capture_output=True, text=True)
+
+
+def test_committed_template_names_exactly_the_required_cameras():
+    from fp_cameras.config import REQUIRED
+
+    template = yaml.safe_load((Path(__file__).resolve().parents[3] / "config" / "cameras.yaml").read_text())
+    assert tuple(template) == REQUIRED

@@ -1,19 +1,21 @@
-"""Wrist sensor mount for the Elbo / ElRobot gripper: two Innomaker U20CAM-720P (stereo) and the IMU.
+"""Wrist sensor mount for the Elbo / ElRobot gripper: two Innomaker U20CAM-720P (stereo) and the microphone.
 
-Concept v1. One rigid tilted plate carries both camera boards and, above them, a band for the IMU. Everything
-sensing sits in one plane, so the IMU axes are aligned with the cameras and the stereo baseline cannot flex.
+Concept v2. One rigid tilted plate carries both camera boards, so the stereo baseline cannot flex. A band
+above the cameras carries the INMP441 microphone and, in arrangement A, the ESP32-S3-Zero.
+v2 removes the IMU (dropped from the study on 2026-12-18): its bosses, inserts and rail are gone.
 The band is above the cameras, not below: the plate leans back 25 deg, so a band below ("chin", concept v0)
 moved the plate's lower edge back toward the wrist link and touched it as the gripper rolled (0.2 mm,
 tools/check_motion.py). Above, it leans forward, away from the wrist, and stays behind the lenses.
 The foot copies ElRobot's gripper camera mount (norma-core/hardware/elrobot, MIT), so it fits the same pad.
 
 Two arrangements:
-  A  ESP32-S3-Zero on the mount, in a tray beside the IMU (short IMU wires, more on the wrist).
-  B  ESP32-S3-Zero on the forearm (forearm_cradle.py); the mount carries only cameras and IMU.
+  A  ESP32-S3-Zero on the mount, in a tray beside the microphone (short piezo and microphone wires).
+  B  ESP32-S3-Zero on the forearm (forearm_cradle.py); the mount carries only the cameras and the microphone.
 
-Nothing is glued. Camera boards: M2 self-tapping screws, as ElRobot. IMU: M2.5 screws into brass heat-set
-inserts, so it can come off and go back many times. ESP32 (no mounting holes): four corner tabs locate it and
-a square of removable double-sided foam tape holds it.
+Nothing is glued. Camera boards: M2 self-tapping screws, as ElRobot. Microphone and ESP32 (no mounting holes):
+removable double-sided foam tape. The microphone's sound port (on the flat side of its board) sits over a hole
+through the plate, so it listens forward, toward the jaws; the tape needs a hole over the port. Four corner
+tabs locate the ESP32.
 
 Frame (mm): origin at the foot's underside, which sits on the gripper's camera pad. +x points toward the
 jaws, +z up away from the gripper, +y to the side. In the ElRobot Gripper_Base.stl frame the mount sits at
@@ -36,17 +38,16 @@ HOLE_D = 2.0  # M2 self-tapping into PLA, as ElRobot
 WINDOW = (17.0, 26.0)  # lens-holder window (along the plate's up axis, along y), from ElRobot's mount
 PLATE_T = 4.0
 CAM_ZONE = 35.0  # plate height around each camera
-BAND = {"A": 27.0, "B": 22.0}  # extra plate for the IMU (B), or the IMU and the ESP32 tray (A)
+BAND = {"A": 27.0, "B": 17.0}  # extra plate for the microphone (B), or the microphone and the ESP32 tray (A)
 BAND_AT = "above"  # "above" the cameras (default) or "below" them (concept v0's chin; hits the wrist link)
 MARGIN = 2.5  # plate edge beyond the outer mounting holes
 CAM_CENTRE = (2.3, 0.0, 60.9)  # mid-plate centre of the camera zone (ElRobot mount, measured)
 
-IMU = (25.4, 17.8)  # * Adafruit LSM6DSOX 4438 board, w x h (STEMMA QT, no headers soldered)
-IMU_HOLES = (20.32, 6.36)  # * hole spacing, and hole offset from board centre toward the top edge (M2.5)
-IMU_Y = -9.0  # board centre across the plate; leaves room for the STEMMA QT plug on its right end
-IMU_BOSS = (6.0, 3.0)  # boss diameter, height above the back of the plate (air gap under the board)
-INSERT_D = 3.6  # * hole for an M2.5 x 4 brass heat-set insert; use your insert maker's hole size
-INSERT_DEPTH = 5.0
+MIC_D = 14.0  # * INMP441 breakout: the common round board is 14 mm across; a square one also fits the pad
+MIC_Y = {"A": -14.0, "B": 0.0}  # board centre across the plate (A: beside the ESP32 tray)
+MIC_PORT_D = 3.0  # hole through the plate in front of the microphone's sound port
+MIC_FLARE_D = 7.0  # the hole widens to this on the front face, so the plate does not act as a tube
+TAPE_T = 0.8  # double-sided foam tape under the microphone and the ESP32
 
 ESP32 = (23.5, 18.0, 1.0)  # * Waveshare ESP32-S3-Zero: length, width, PCB thickness. No mounting holes.
 TRAY_GAP = 0.3  # clearance around the board inside the tabs
@@ -79,7 +80,7 @@ def s_bot(v: str) -> float:
 
 
 def band(v: str) -> tuple[float, float]:
-    """(lower, upper) edge of the IMU band along UP."""
+    """(lower, upper) edge of the microphone band along UP."""
     return (CAM_ZONE / 2, s_top(v)) if BAND_AT == "above" else (s_bot(v), -CAM_ZONE / 2)
 
 
@@ -97,13 +98,14 @@ def back_plane(s: float, y: float) -> cq.Plane:
     return cq.Plane(origin=at(s, y, -PLATE_T / 2), xDir=UP, normal=-LOOK)
 
 
-def imu_centre_s(v: str) -> float:
+def mic_centre(v: str) -> tuple[float, float]:
+    """Microphone port centre (s, y), in the middle of the band's height."""
     lo, hi = band(v)
-    return hi - 2.0 - IMU[1] / 2 if v == "A" else (lo + hi) / 2
+    return (lo + hi) / 2, MIC_Y[v]
 
 
 def esp_centre(v: str) -> tuple[float, float]:
-    """Tray centre (s, y) for arrangement A: right of the IMU, board length along UP."""
+    """Tray centre (s, y) for arrangement A: right of the microphone, board length along UP."""
     w = ESP32[1] + 2 * (TRAY_GAP + TAB[0])
     return band(v)[1] - 1.0 - (ESP32[0] + 2 * (TRAY_GAP + TAB[0])) / 2, WIDTH / 2 - 2.0 - w / 2
 
@@ -139,17 +141,11 @@ def plate(v: str) -> cq.Workplane:
         holes = cam.rect(HOLE_PITCH, HOLE_PITCH, forConstruction=True).vertices().circle(HOLE_D / 2).extrude(PLATE_T)
         body = body.cut(window).cut(holes)
 
-    # IMU: two bosses with heat-set inserts at the board's top corners, and a rail under its bottom edge so the
-    # board cannot rock or ring (a loose IMU board adds vibration to the accelerometer signal).
-    sc = imu_centre_s(v)
-    d, off = IMU_HOLES
-    boss_d, boss_h = IMU_BOSS
-    for y in (IMU_Y - d / 2, IMU_Y + d / 2):
-        pl = back_plane(sc + off, y)
-        body = body.union(cq.Workplane(pl).circle(boss_d / 2).extrude(boss_h))
-        body = body.cut(cq.Workplane(pl).workplane(offset=boss_h).circle(INSERT_D / 2).extrude(-INSERT_DEPTH))
-    rail = cq.Workplane(back_plane(sc - IMU[1] / 2 + 1.5, IMU_Y)).rect(2.5, IMU[0] - 4.0).extrude(boss_h)
-    body = body.union(rail)
+    # Microphone: a port hole through the plate, flared on the front. The board is taped to the back, port over the hole.
+    ms, my = mic_centre(v)
+    port = cq.Workplane(plate_plane(ms, -PLATE_T / 2)).center(my, 0).circle(MIC_PORT_D / 2).extrude(PLATE_T)
+    flare = cq.Solid.makeCone(MIC_PORT_D / 2, MIC_FLARE_D / 2, PLATE_T / 2, pnt=at(ms, my, 0), dir=LOOK)
+    body = body.cut(port).cut(cq.Workplane().add(flare))
 
     if v == "A":
         es, ey = esp_centre(v)
@@ -182,7 +178,7 @@ def mount(v: str = "B") -> cq.Workplane:
 def esp32_board(plane: cq.Plane, floor: float = 0.0) -> cq.Workplane:
     """ESP32-S3-Zero placeholder on a plane (x along the board length, USB-C at -x): tape, PCB, module, USB-C."""
     L, W, T = ESP32
-    tape = 0.8
+    tape = TAPE_T
     pcb = cq.Workplane("XY").workplane(offset=floor + tape).rect(L, W).extrude(T)
     module = cq.Workplane("XY").workplane(offset=floor + tape + T).center(3.0, 0).rect(13, 13).extrude(2.2)
     usb = cq.Workplane("XY").workplane(offset=floor + tape + T).center(-L / 2 + 3.2, 0).rect(7.5, 9.0).extrude(3.2)
@@ -203,10 +199,10 @@ def placeholders(v: str = "B") -> dict[str, cq.Workplane]:
         lenses = holder.union(lens) if lenses is None else lenses.union(holder).union(lens)
     parts["camera_boards"] = boards
     parts["lenses"] = lenses
-    sc = imu_centre_s(v)
-    imu = cq.Workplane(back_plane(sc, IMU_Y)).workplane(offset=IMU_BOSS[1]).rect(IMU[1], IMU[0]).extrude(1.6)
-    plug = cq.Workplane(back_plane(sc, IMU_Y + IMU[0] / 2 + 1.5)).workplane(offset=IMU_BOSS[1] + 1.6).rect(6, 5).extrude(3)
-    parts["imu"] = imu.union(plug)
+    ms, my = mic_centre(v)
+    pcb = cq.Workplane(back_plane(ms, my)).workplane(offset=TAPE_T).circle(MIC_D / 2).extrude(1.6)
+    can = cq.Workplane(back_plane(ms, my)).workplane(offset=TAPE_T + 1.6).rect(4.7, 3.8).extrude(1.0)
+    parts["mic"] = pcb.union(can)
     if v == "A":
         es, ey = esp_centre(v)
         parts["esp32"] = esp32_board(back_plane(es, ey))

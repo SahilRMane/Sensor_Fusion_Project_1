@@ -9,7 +9,7 @@
 - Hardware steps are checked against their measured pass conditions.
 
 **Goal:** A reproducible study workspace on this laptop. It drives the friend's already-calibrated Elbo arms through
-`elbo_lerobot`, with all four cameras calibrated (intrinsics, wrist stereo, hand-eye, eye-to-hand) and documented
+`elbo_lerobot`, with all three cameras calibrated (intrinsics, wrist stereo, hand-eye, eye-to-hand) and documented
 for replication.
 
 **Architecture:**
@@ -47,8 +47,8 @@ for replication.
 - **Camera names:**
   - `wrist_left`: the existing gripper camera
   - `wrist_right`
-  - `scene_webcam`
-  - `scene_d435`
+  - `scene_d435`: the only scene camera. The scene webcam was dropped on 2026-12-18 (owner's decision
+    after the sensor necessity check; see the spec's "Settled after review").
 - **Calibration targets:**
   - intrinsics: RMS < 0.5 px;
   - stereo: RMS < 0.5 px, and baseline within 3 mm of a caliper measurement;
@@ -215,7 +215,7 @@ Precondition: the owner has the files listed in Global Constraints from the frie
   - `CameraConfig(name: str, kind: Literal["opencv", "intelrealsense"], device: str | None, serial: str | None,
     width: int, height: int, fps: int, use_depth: bool = False)`
   - `load_camera_config(path: Path) -> dict[str, CameraConfig]`. It validates device paths (by-id or by-path
-    only), the four required names, and a serial for the RealSense.
+    only), the three required names, and a serial for the RealSense.
   - `check_against_calibration(cams: dict[str, CameraConfig], calibration_dir: Path) -> None`. It raises if a
     camera's width and height differ from `<calibration_dir>/<name>.yaml`; a missing file is allowed.
   - `to_lerobot_cameras(cams: dict[str, CameraConfig]) -> str`. It returns the value for `ELBO_CAMERAS`.
@@ -228,7 +228,7 @@ Precondition: the owner has the files listed in Global Constraints from the frie
 
 ```python
 def test_rejects_unstable_device_paths(tmp_path):   # /dev/video2 -> ValueError matching "by-id or by-path"
-def test_requires_the_four_cameras(tmp_path):        # missing scene_d435 -> ValueError matching "scene_d435"
+def test_requires_each_of_the_three_cameras(tmp_path, name):  # each one missing -> ValueError matching its name
 def test_realsense_needs_a_serial(tmp_path): ...
 def test_mode_must_match_calibration(tmp_path):
     # cameras.yaml wrist_left 640x480, data/calibration/wrist_left.yaml image_width 1280 -> ValueError matching "1280"
@@ -245,7 +245,7 @@ def test_lerobot_string_has_the_plugin_fields():
     by-path entries.
   - Put `ELBO_CAMERAS="$(pixi run fp-lerobot-cameras config/cameras.yaml)"` in `local.env`.
 - [ ] **Step 6: All-camera teleop check**: match the arm poses, then run `pixi run lr teleoperate` for 60 s.
-  Expected: the loop holds ≥ 29 Hz with the four cameras, read from LeRobot's loop timing log, and the
+  Expected: the loop holds ≥ 29 Hz with the three cameras, read from LeRobot's loop timing log, and the
   terminal shows no camera timeout. Record the rate and any USB errors in `03-cameras.md`.
 - [ ] **Step 7: Commit** with `git commit -m "feat(fp_cameras): stable camera config and LeRobot camera string"`.
 
@@ -255,7 +255,7 @@ def test_lerobot_string_has_the_plugin_fields():
 - Create: `src/fp_calibration/pyproject.toml`, `fp_calibration/{board,intrinsics,frames}.py`
 - Test: `src/fp_calibration/tests/test_board.py`, `test_intrinsics.py`
 - Create: `hardware/calibration/{board_large.png,board_small.png,README.md}`
-- Output: `data/calibration/{wrist_left,wrist_right,scene_webcam,scene_d435}.yaml`
+- Output: `data/calibration/{wrist_left,wrist_right,scene_d435}.yaml`
 
 **Interfaces:**
 - Produces:
@@ -295,12 +295,12 @@ def test_is_static_detects_motion(): ...  # identical -> True; rolled 5 px -> Fa
 - [ ] **Step 5: Print the boards** at 100%. Measure a square with a ruler: expected 25.0 ± 0.2 mm (15.0 mm on
   the small board). If not, write the measured size into the spec constant and `hardware/calibration/README.md`.
   Mount both boards on stiff card or acrylic.
-- [ ] **Step 6: Calibrate the four cameras.**
+- [ ] **Step 6: Calibrate the three cameras.**
   - Capture 25 views per camera at 640×480 and solve.
   - Check the existing `elbo_cameras` calibration of `wrist_left`, which was made at 1280×720, against the new
     one. It does not apply at 640×480, so expect to replace it.
   - For `scene_d435`, compare the ChArUco K with the factory intrinsics from `pyrealsense2`. Expected: within 1%.
-  - Write the four yaml files and record each RMS in `03-cameras.md`. Expected: < 0.5 px.
+  - Write the three yaml files and record each RMS in `03-cameras.md`. Expected: < 0.5 px.
 - [ ] **Step 7: Commit** with `git commit -m "feat(fp_calibration): ChArUco boards and intrinsics"`.
 
 ### Task 6: Forward kinematics and hand-eye solvers (`fp_calibration`, part 2; no hardware)
@@ -382,9 +382,9 @@ def test_is_still_needs_half_a_second_of_calm(): ...   # 14 calm samples -> Fals
 
 - [ ] **Step 2: Run the tests and confirm they fail. Step 3: Implement.** If `start_allowed` fails, the CLI prints
   the far joints and exits without connecting the follower's torque. **Step 4: Run the tests and confirm they pass.**
-- [ ] **Step 5: Print and clamp the board holder.** Collect 15 poses each for `scene_d435` and `scene_webcam`, with
+- [ ] **Step 5: Print and clamp the board holder.** Collect 15 poses for `scene_d435`, with
   the tool within 25 cm of the base and the wrist rotated about all three axes. Solve with `solve_eye_to_hand`.
-- [ ] **Step 6: Verify on 5 held-out poses.** Compare the board origin seen by each camera, transformed into
+- [ ] **Step 6: Verify on 5 held-out poses.** Compare the board origin seen by the camera, transformed into
   `base_link`, with `fk × T_tool_board`. Expected: < 5 mm each. Write `extrinsics.yaml` and record the results
   in `04-extrinsics.md`.
 - [ ] **Step 7: Commit** with `git commit -m "feat(fp_calibration): teleop-guided capture and scene extrinsics"`.

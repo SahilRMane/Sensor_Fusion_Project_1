@@ -99,7 +99,7 @@ def main():
         add(v, "gripper_carriage", load(B / f"{name}.stl", mc), "print", 0.0006)
         add(v, "gripper_carriage", load(B / f"preview_{v}_camera_boards.stl", mc), "pcb")
         add(v, "gripper_carriage", load(B / f"preview_{v}_lenses.stl", mc), "lens")
-        add(v, "gripper_carriage", load(B / f"preview_{v}_imu.stl", mc), "imu")
+        add(v, "gripper_carriage", load(B / f"preview_{v}_mic.stl", mc), "mic")
     add("A", "gripper_carriage", load(B / "preview_A_esp32.stl", mc), "esp")
     add("B", "forearm", load(B / "forearm_esp_cradle.stl", cf), "print", 0.0006)
     add("B", "forearm", load(B / "preview_B_esp32.stl", cf), "esp")
@@ -110,8 +110,9 @@ def main():
     back = np.array([-1.0, 0, 0])  # back of the upper arm and turret (the forearm points +x at home)
     lat = np.cross(top, [1, 0, 0]) if abs(top[0]) < 0.9 else np.array([0, 1.0, 0])
     lat /= np.linalg.norm(lat)
-    sc = wm.imu_centre_s("B")
-    plug = wm.at(sc, wm.IMU_Y + wm.IMU[0] / 2 + 4, -wm.PLATE_T / 2 - wm.IMU_BOSS[1] - 3)
+    mic_pad = lambda v: fixed("gripper_carriage", mc, list(wm.at(*wm.mic_centre(v), -wm.PLATE_T / 2 - 4)), [-1, 0, 0])  # noqa: E731
+    # The piezo disc sits on the outer face of the jaw on the ESP32 tray's side (jaw_b opens toward world +y at home).
+    piezo = anchor("jaw_b", [-2, 0, 0], [0, 1.0, 0], lift_mm=1.5)
     j6 = [0, 0, -8]  # on the gripper roll axis, near the wrist
     chain_top = lambda off: [  # noqa: E731  wrist -> forearm, on the top side, shifted sideways by off
         anchor("gripper_carriage", j6, top + off * lat),
@@ -135,15 +136,17 @@ def main():
     esp_a = wm.esp_centre("A")
     a_esp_pad = fixed("gripper_carriage", mc, list(wm.at(esp_a[0] + 6, esp_a[1] - 9.5, -wm.PLATE_T / 2 - 2)), [-1, 0, 0])
     a_esp_usb = fixed("gripper_carriage", mc, list(wm.at(esp_a[0] - wm.ESP32[0] / 2 - 3, esp_a[1], -wm.PLATE_T / 2 - 4)), [-1, 0, 0])
-    a_plug = fixed("gripper_carriage", mc, list(wm.at(wm.imu_centre_s("A"), wm.IMU_Y + wm.IMU[0] / 2 + 4, -wm.PLATE_T / 2 - wm.IMU_BOSS[1] - 3)), [-1, 0, 0])
     cables = {
         "A": [
-            {"name": "IMU to ESP32, 4 wires, ~5 cm", "kind": "imu", "pts": [a_plug, a_esp_pad]},
+            {"name": "Microphone to ESP32, 5 wires, ~4 cm", "kind": "sig", "pts": [mic_pad("A"), a_esp_pad]},
+            {"name": "Piezo to ESP32, shielded pair, ~15 cm", "kind": "sig", "pts": [piezo, plate_low(26), a_esp_pad]},
             {"name": "USB bundle: 2 cameras + ESP32", "kind": "usb3", "pts": [a_esp_usb, plate_low(10), stalk_back(4)] + chain_top(0.25) + down_arm},
         ],
         "B": [
-            {"name": "IMU to ESP32, 4 wires, ~40 cm", "kind": "imu",
-             "pts": [fixed("gripper_carriage", mc, list(plug), [-1, 0, 0]), plate_low(-2), stalk_back(-4)] + chain_top(-0.25) + [cradle_lip, cradle_pad]},
+            {"name": "Microphone to ESP32, 5 wires, ~40 cm", "kind": "sig",
+             "pts": [mic_pad("B"), plate_low(-2), stalk_back(-4)] + chain_top(-0.25) + [cradle_lip, cradle_pad]},
+            {"name": "Piezo to ESP32, shielded pair, ~50 cm", "kind": "sig",
+             "pts": [piezo, plate_low(14), stalk_back(-4)] + chain_top(-0.25) + [cradle_lip, cradle_pad]},
             {"name": "USB bundle: 2 cameras", "kind": "usb2", "pts": [plate_low(10), stalk_back(4)] + chain_top(0.25) + [down_arm[0]]},
             {"name": "USB bundle: 2 cameras + ESP32", "kind": "usb3", "pts": [cradle_usb] + down_arm},
         ],
@@ -152,10 +155,12 @@ def main():
     tag = lambda text, link, T, q: {"text": text, **fixed(link, T, q, [0, 0, 1])}  # noqa: E731
     tags = {
         "A": [tag("Stereo pair", "gripper_carriage", mc, lens_c),
-              tag("IMU", "gripper_carriage", mc, list(wm.at(wm.imu_centre_s("A"), wm.IMU_Y, -wm.PLATE_T / 2 - 6))),
+              tag("Microphone", "gripper_carriage", mc, list(wm.at(*wm.mic_centre("A"), -wm.PLATE_T / 2 - 6))),
+              {"text": "Piezo disc, on the jaw", **piezo},
               tag("ESP32-S3 on the mount", "gripper_carriage", mc, list(wm.at(esp_a[0], esp_a[1], -wm.PLATE_T / 2 - 6)))],
         "B": [tag("Stereo pair", "gripper_carriage", mc, lens_c),
-              tag("IMU", "gripper_carriage", mc, list(wm.at(sc, wm.IMU_Y, -wm.PLATE_T / 2 - 6))),
+              tag("Microphone", "gripper_carriage", mc, list(wm.at(*wm.mic_centre("B"), -wm.PLATE_T / 2 - 6))),
+              {"text": "Piezo disc, on the jaw", **piezo},
               tag("ESP32-S3 cradle + strap", "forearm", cf, [0, 0, 10])],
     }
     chain = []

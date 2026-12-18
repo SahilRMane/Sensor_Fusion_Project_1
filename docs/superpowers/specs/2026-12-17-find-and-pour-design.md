@@ -1,6 +1,7 @@
 # Find and Pour: a multisensory, cross-paradigm manipulation study on Elbo
 
 Status: draft for review, 2026-12-17. Decisions come from the grilling session of the same date.
+Sensor kit revised on 2026-12-18 after a compatibility and necessity check (see "Settled after review").
 Research and sources: [../../research/2026-12-17-landscape.md](../../research/2026-12-17-landscape.md).
 
 ## Intent
@@ -15,7 +16,7 @@ tasks. Each phase must also teach the owner to apply and debug the method in it.
 1. A reproducible Elbo rig. It has calibrated motors, calibrated cameras (intrinsics and extrinsics) and
    sensor mounts. A `hardware/` guide lets another person rebuild it.
 2. The "Find and pour" task at difficulty levels L1–L4, with automatic scoring.
-3. A public LeRobot v3 dataset with vision, depth, audio, touch, IMU, distance, scale and servo
+3. A public LeRobot v3 dataset with vision, depth, audio, contact vibration, scale and servo
    effort, plus failure labels. It credits the owner as collector and curator.
 4. A fair comparison of the core roster under one evaluation protocol, with confidence intervals.
 5. A learning note at the end of every phase: what was built, why, and what broke and how it was found.
@@ -43,8 +44,9 @@ a load-cell scale. Everything is within 25 cm of `base_link`, because the should
 
 Instruction: "pour <N> g of rice into the bowl." The robot must:
 
-1. Identify the rice cup. It lifts and shakes each candidate, using audio, effort (weight) and IMU.
-2. Grasp it. Touch and distance confirm the grasp.
+1. Identify the rice cup. It lifts and shakes each candidate, using contact vibration (piezo), sound
+   (microphone) and effort (weight).
+2. Grasp it. The gripper servo confirms the grasp: the jaw stops at the cup's width and stalls there.
 3. Carry it upright to the bowl and avoid the obstacle.
 4. Pour until the scale reads the target.
 5. Put the cup back.
@@ -89,24 +91,33 @@ These are the **same physical arms** the owner's friend (the Elbo author) uses:
 | Camera | Mount | Use |
 |---|---|---|
 | Intel RealSense D435 | Fixed, scene, looking down at about 45° | Scene RGB-D; obstacle and cup poses for the MoveIt planning scene |
-| Scene webcam (UGREEN) | Fixed, side view | Second scene view |
 | 2× Innomaker U20CAM-720P (most likely rolling shutter, no hardware sync) | Wrist, as a stereo pair. One is the existing gripper camera | Wrist views. Stereo depth only when the wrist is still. An offline benchmark of learned stereo against the D435 at 0.1–0.5 m |
 
-### Sensor kit (≈ $32 core, ≈ $27 extras)
+Three cameras in total. The D435 is the only scene camera.
+
+### Sensor kit (≈ €27 core, prices of 2026-12-18)
 
 | Part | Location | Bus | Rate | Signal |
 |---|---|---|---|---|
-| ESP32-S3 Zero / Super Mini | Wrist | USB-CDC to laptop | — | Hub and clock for all wrist sensors |
-| INMP441 I2S MEMS mic | Gripper | I2S | 16 kHz | Shake sound, pour flow |
-| Piezo contact disc | Jaw | ADC | 2 kHz | Contact events |
-| ICM-42688 IMU | Wrist | SPI | 1 kHz | Shake signature. Tilt from our own complementary/Kalman filter, checked against encoder FK |
-| DIY Velostat 4×4 pad | Jaw | ADC matrix | 100 Hz | Grasp confirmation, slip |
-| VL53L0X ToF | Palm | I2C | 50 Hz | Distance before grasp, cup present |
+| ESP32-S3 Zero | Wrist mount | USB-CDC to laptop | — | Hub and clock for the wrist sensors |
+| Piezo contact disc | Jaw | ADC1, continuous mode | 16 kHz | Shake signature (main identification cue), contact events, pour vibration |
+| INMP441 I2S MEMS mic | Wrist mount, port toward the jaws | I2S (32-bit slots) | 16 kHz | Backup identification cue: shake sound, pour flow |
 | HX711 + 1 kg load cell | Under the bowl | Arduino UNO R4 Minima (owned) over USB | 80 Hz | Pour feedback and score |
-| Servo present position, load, current | All joints | Feetech bus | 30 Hz | Proprioception, weight estimate (NeuralActuator-style) |
+| Servo present position, load, current | All joints | Feetech bus | 30 Hz | Proprioception, weight estimate (NeuralActuator-style), grasp confirmation and cup loss (gripper servo) |
+
+- **Piezo rate.** The sources for a shake cue sampled at 16–20 kHz or more, and found 0–1 kHz the worst band
+  on a hobby-servo arm. A 2 kHz rate would record only that band.
+- **HX711.** Set the board to 80 samples/s (most ship at 10). Check that E− is tied to ground. On the UNO R4,
+  use a library with a clock delay for fast processors.
+- **D435.** On a USB 3 port. Depth error is up to 2% of distance, about 12–16 mm at 0.6–0.8 m.
+- **Grasp confirmation.** A low torque limit on the gripper servo, so a light cup is not crushed. The jaw's
+  stop position is the main signal; load and current confirm it.
 
 Extras kept for later: a second HX711 and load cell (split pour), an INA219 on the servo supply,
-a spare INMP441 and piezo discs, a VL53L1X, a spare Velostat sheet. The Raspberry Pi 4 is a spare.
+a spare INMP441 and piezo discs. The Raspberry Pi 4 is a spare.
+
+Not used in this study (removed on 2026-12-18; see "Settled after review"): the IMU, the Velostat touch
+pad, the ToF distance sensor (VL53L0X and VL53L1X) and the UGREEN scene webcam.
 
 ## Software architecture
 
@@ -115,7 +126,7 @@ submodules, each pinned to an exact commit of the owner's fork:
 
 | Submodule | Fork of | Holds | Study changes |
 |---|---|---|---|
-| `elbo` | `AtharvaBhorpe/elbo` | URDF, MoveIt, ROS hardware, calibrator, follower calibration (`config/hardware`) | Ninja build fix, second wrist camera and sensor frames, mount CAD |
+| `elbo` | `AtharvaBhorpe/elbo` | URDF, MoveIt, ROS hardware, calibrator, follower calibration (`config/hardware`) | Ninja build fix, second wrist camera frame |
 | `elbo_lerobot` | `AtharvaBhorpe/elbo_lerobot` | LeRobot `elbo_follower` / `elbo_leader`, teleop, record, replay, train, Foxglove twin | Extra cameras and sensor features in the follower plugin, side-channel hook |
 
 - Changes useful to any Elbo user go upstream as pull requests to the friend. Study-specific changes stay
@@ -128,7 +139,7 @@ submodules, each pinned to an exact commit of the owner's fork:
   plugin. The plugin reads the extra cameras and the sensor bridges, so training and rollout share one
   observation path and no conversion step exists.
 - **High-rate data.** The bridges also write full-rate streams to one MCAP file per episode, with host
-  timestamps: audio 16 kHz, IMU 1 kHz, piezo 2 kHz, touch, distance, scale.
+  timestamps: audio 16 kHz, piezo 16 kHz, scale 80 Hz.
 - **Inspection.** Foxglove shows both, live through the twin layout and recorded through the MCAP files.
 - **ROS.** ROS runs MoveIt, the D435 planning scene, the classical controller and the agent's skills. ROS
   and LeRobot never hold the follower's port at the same time.
@@ -138,7 +149,7 @@ submodules, each pinned to an exact commit of the owner's fork:
 | `firmware/wrist_esp32` | Sample wrist sensors. Send timestamped binary packets over USB |
 | `firmware/scale_uno` | Sample the HX711. Send timestamped readings |
 | `fp_sensors` (Python) | Serial bridges for the ESP32 and the UNO. Clock-offset estimation (MCU to host). The latest-value API for the LeRobot plugin, an MCAP writer for the side channel, an optional ROS 2 publisher |
-| `fp_calibration` | Intrinsic, stereo and hand-eye (wrist cameras to `tool0`) calibration; eye-to-hand (D435 and webcam to `base_link`). Reports |
+| `fp_calibration` | Intrinsic, stereo and hand-eye (wrist cameras to `tool0`) calibration; eye-to-hand (D435 to `base_link`). Reports |
 | `fp_perception` | Cup, bowl and obstacle detection from the D435. Updates the planning scene. Stereo depth module |
 | `fp_skills` | Skills on MoveIt and Servo with safety limits: `shake(cup)`, `grasp(cup)`, `transport(to)`, `pour(target_g)`, `place(cup)`, `read_sensors()` |
 | `fp_detector` | Shared failure predicates. Passive: they only log |
@@ -159,10 +170,10 @@ submodules, each pinned to an exact commit of the owner's fork:
 - Raw streams go to the per-episode MCAP side channel at their native rates. At each 30 Hz record step,
   the plugin takes from the bridges:
   - the latest sample of low-rate streams;
-  - a window for audio (the last 33 ms) and summaries for the IMU and piezo.
+  - a window (the last 33 ms) for the audio and the piezo.
 - Each LeRobot frame stores the host time of its step. Frames and MCAP data can then be joined offline.
-- **Validation: tap test.** Strike the jaw in view of the cameras. The mic, piezo, IMU and touch events
-  must align within 5 ms of each other, and within one frame (33 ms) of the camera event.
+- **Validation: tap test.** Strike the jaw in view of the cameras. The mic and piezo events must align
+  within 5 ms of each other, and within one frame (33 ms) of the camera event and of the gripper-load spike.
 
 ### Dataset schema (LeRobot v3, 30 Hz)
 
@@ -171,13 +182,10 @@ submodules, each pinned to an exact commit of the owner's fork:
 | `action` | 7 | Leader joint positions, `<joint>.pos` in the `elbo_lerobot` convention: degrees for the arm joints, 0–100 for the gripper |
 | `observation.state` | 7 | Follower joint positions, same convention |
 | `observation.effort` | 14 | Servo load and current per joint |
-| `observation.images.wrist_left` / `wrist_right` / `scene_rgb` / `scene_webcam` | video | RGB |
+| `observation.images.wrist_left` / `wrist_right` / `scene_rgb` | video | RGB |
 | `observation.depth.scene` | video (16-bit) | D435 depth |
 | `observation.audio.wrist` | 533 | INMP441 samples in the frame window |
-| `observation.piezo` | 66 | Piezo samples in the frame window |
-| `observation.imu` | 6 | Mean accel and gyro over the window. Raw 1 kHz stays in the MCAP side channel |
-| `observation.tactile` | 16 | Velostat taxels |
-| `observation.tof` | 1 | Distance (mm) |
+| `observation.piezo` | 533 | Piezo samples in the frame window (16 kHz) |
 | `observation.scale_grams` | 1 | Bowl weight |
 | `observation.target_grams` | 1 | Task target |
 | `task` | text | "pour N g of rice into the bowl" |
@@ -207,7 +215,8 @@ real-arm RL methods. Swap any method that a clearly better or newer one has made
 
 Ablations, if time allows, cheapest first:
 - ACT data efficiency at 30, 60 and 120 demos.
-- ACT sensor ablation: remove audio, touch, IMU or effort, one at a time.
+- ACT sensor ablation: remove the piezo, the microphone, effort, the scale reading, or one wrist camera,
+  one at a time. The piezo-only against microphone-only pair shows which identification cue to keep.
 - PPO against TRPO in simulation.
 - Local LLM against Claude for the agent.
 
@@ -253,11 +262,11 @@ and split.
 | Pour quality | Signed pour error and bias (tendency to over- or under-pour), RMSE, error against target (slope, R² of the achieved-vs-commanded line) | Scale, target |
 | | Pour rate profile (g/s), number of pour pulses, overshoot, settling time, pour duration | Scale at 80 Hz |
 | Motion quality | Joint and Cartesian path length, peak and mean joint speed, smoothness (SPARC and log dimensionless jerk), idle time | Joint states, FK |
-| | Maximum cup tilt during transport (upright-carry quality) | FK, IMU tilt |
+| | Maximum cup tilt during transport (upright-carry quality) | FK |
 | Safety margin | Minimum clearance to the obstacle, near misses (< 20 mm), effort peaks, servo temperature rise | FK + obstacle pose, effort, servo temperature |
 | Effort and energy | Integrated absolute servo current (energy proxy), peak load per joint | Servo current and load |
 | Identification | Accuracy and confusion matrix, shakes per decision, time to identify | Metadata, skill log |
-| Grasp | First-try grasp success, attempts per grasp, grip force stability (tactile coefficient of variation), slips per trial | Tactile, ToF, detector |
+| Grasp | First-try grasp success, attempts per grasp, cup losses per trial | Gripper position, load and current, detector |
 | Recovery | Detection latency (failure → first corrective motion), time to recover, recovery success by failure type | Detector log, joint states |
 | Failure taxonomy | Stage funnel (identified → grasped → transported → poured → returned), failure-mode share per method | Score sheet, detector |
 | Generalization | Gap between seen and unseen splits, success heatmap by obstacle position, error by target weight | Seed list, results |
@@ -281,8 +290,8 @@ Thresholds are tuned on demos and then frozen before any evaluation.
 
 | Event | Predicate |
 |---|---|
-| `grasp_miss` | Gripper closed past the empty-closure angle − margin, or tactile sum < T_grasp 0.5 s after closing |
-| `slip` | Tactile sum falls > 50% during transport, or the ToF distance rises > 15 mm |
+| `grasp_miss` | 0.5 s after closing, the jaw is past the cup-width stop position − margin (it met nothing), or the gripper load is < T_hold |
+| `slip` | During transport, the jaw moves closed past the held position − margin, or the gripper load falls below T_hold for 0.2 s. This detects a lost cup, not the start of a slide |
 | `wrong_cup` | The weight estimated from effort, or the shake class, does not match rice |
 | `collision` | The obstacle pose changes > 10 mm, or a joint effort spike > its threshold outside contact phases |
 | `over_pour` | Scale > target + 2 g |
@@ -304,7 +313,7 @@ Thresholds are tuned on demos and then frozen before any evaluation.
   in the same pose, the two models must overlap.
 - Intrinsics: reprojection RMS < 0.5 px for every camera. D435: check the factory intrinsics against a ChArUco board.
 - Stereo extrinsics between the U20CAMs: RMS < 0.5 px. Rectification checked on a ruler.
-- Hand-eye (wrist cameras to `tool0`) and eye-to-hand (D435 and webcam to `base_link`): position error
+- Hand-eye (wrist cameras to `tool0`) and eye-to-hand (D435 to `base_link`): position error
   < 5 mm. Check it by touching 5 known board points with the tool tip.
 
 ## Schedule (8 weeks × 25 h; pull the next week forward when a week finishes early)
@@ -312,7 +321,7 @@ Thresholds are tuned on demos and then frozen before any evaluation.
 | Week | Deliverable |
 |---|---|
 | 1 | Pixi setup, project repo with both submodules, calibration files installed and verified read-only, teleop through `elbo_lerobot`, camera intrinsics and extrinsics, `hardware/` start |
-| 2 | Firmware, `fp_sensors`, time sync passes the tap test, mounts printed, recording to LeRobot v3, Foxglove view |
+| 2 | Firmware, `fp_sensors`, the two sensor bench tests (piezo on the ADC, cup weight from servo load), time sync passes the tap test, mounts printed, recording to LeRobot v3, Foxglove view |
 | 3 | Task rig and scale, scoring sheet, 120 demos, `fp_sim` scene and sysid |
 | 4 | ACT, DiT, SmolVLA trained; π0.5 on Brev; PPO, FastTD3, TRPO in simulation; **roster review** |
 | 5 | Classical controller and MPPI, `fp_detector`, `fp_supervisor`, sim-to-real of the best RL policy, real-arm RL |
@@ -331,6 +340,8 @@ Thresholds are tuned on demos and then frozen before any evaluation.
 | Subscription usage limits stall agent evaluation | Spread runs across days. Rate-limit back-off in the runner |
 | The LeRobot version differs from the friend's robot | Same split as the friend: calibrator in the `elbo` env (0.6.1), everything else 0.7.0 |
 | The arms are shared with the friend | One laptop at a time; no recalibration without agreement; follower calibration files kept identical on both laptops |
+| The ESP32's 12-bit ADC is too noisy for the piezo (untested) | Bench test in week 2, before the mount is final: tap and shake recordings, noise floor. Fallback 1: a small amplifier beside the disc. Fallback 2: the microphone becomes the identification cue |
+| Servo load cannot tell a rice cup from an empty one (untested on ST3215; the cited result is from another servo) | Weigh test in week 2: hold 0, 50, 100, 150 g and compare load and current. If it fails, the RL methods get the shake class from the piezo classifier as their content input |
 | Payload or torque limits with sensors on the wrist | Weigh the wrist module. Keep the loaded cup ≤ 150 g. Check servo temperature during long sessions |
 
 ## Settled after review
@@ -344,6 +355,16 @@ Thresholds are tuned on demos and then frozen before any evaluation.
 - Dataset attribution: collected and curated by Hugging Face user
   [Sah1lMane](https://huggingface.co/Sah1lMane). The dataset is published under that account.
 
+- Sensor kit after the compatibility and necessity check (2026-12-18, owner's decisions):
+  - the piezo is sampled at 16 kHz, not 2 kHz;
+  - the microphone stays as the backup identification cue;
+  - the IMU, the Velostat pad and the ToF sensor are dropped. The gripper servo's stop position and load
+    confirm the grasp and detect a lost cup. Joint encoders give tilt;
+  - both wrist cameras stay, for stereo;
+  - the scene webcam is dropped. The D435 is the only scene camera, so the study has three cameras.
+  - Evidence and reasons: the doc "Find and pour: what each sensor does", section "Compatibility and
+    necessity check" (https://claude.ai/artifact/Y38xtvBpmz6tLA7vgRBAgx).
+
 ## Open items
 
-None.
+- Two bench tests decide fallbacks (see "Risks"): the piezo on the ESP32 ADC, and cup weight from servo load.

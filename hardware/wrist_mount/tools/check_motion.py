@@ -64,9 +64,9 @@ def main():
     parts = {
         "mount A (ESP32 on mount)": trimesh.util.concatenate([load(B / f, mc) for f in (
             "wrist_mount_A_esp_on_mount.stl", "preview_A_camera_boards.stl", "preview_A_lenses.stl",
-            "preview_A_imu.stl", "preview_A_esp32.stl")]),
+            "preview_A_mic.stl", "preview_A_esp32.stl")]),
         "mount B (ESP32 on forearm)": trimesh.util.concatenate([load(B / f, mc) for f in (
-            "wrist_mount_B_esp_on_forearm.stl", "preview_B_camera_boards.stl", "preview_B_lenses.stl", "preview_B_imu.stl")]),
+            "wrist_mount_B_esp_on_forearm.stl", "preview_B_camera_boards.stl", "preview_B_lenses.stl", "preview_B_mic.stl")]),
         "bare gripper (reference)": gripper,
     }
     cradle = trimesh.util.concatenate([load(B / "forearm_esp_cradle.stl", cf), load(B / "preview_B_esp32.stl", cf)])

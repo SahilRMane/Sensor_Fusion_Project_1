@@ -1,7 +1,7 @@
 # Find and pour
 
 A multimodal sensor-fusion manipulation study on the Elbo 6-DOF arm. The robot finds the rice cup by shaking,
-grasps it with touch confirmation, carries it upright around an obstacle and pours to a target weight on a
+grasps it (the gripper servo confirms the hold), carries it upright around an obstacle and pours to a target weight on a
 scale. The same task is solved by two methods from each family (RL, MPC/LQR, imitation, VLA, world model,
 agentic) and compared on a shared evaluation protocol. The recorded dataset is published on the Hugging Face Hub.
 
@@ -10,8 +10,8 @@ Design: [docs/superpowers/specs/2026-12-17-find-and-pour-design.md](docs/superpo
 ## Hardware
 
 - Elbo follower and leader arms (7× Feetech ST3215 each, IDs 1–7)
-- Wrist stereo pair (2× Innomaker U20CAM-720P), scene webcam, Intel RealSense D435
-- Sensor kit (contact mics, IMU, force-sensitive grip pads, time-of-flight, load-cell scale): see the spec
+- Three cameras: a wrist stereo pair (2× Innomaker U20CAM-720P) and an Intel RealSense D435 on the scene
+- Sensor kit: piezo contact disc on a jaw, MEMS microphone, load-cell scale, servo load and current (see the spec)
 
 ## Setup
 

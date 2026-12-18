@@ -1,13 +1,15 @@
 # 03 · Cameras
 
-The four study cameras are named in `config/cameras.yaml`, and the `fp_cameras` package turns that file into
+The three study cameras are named in `config/cameras.yaml`, and the `fp_cameras` package turns that file into
 LeRobot's camera string.
 
 | Name | Camera | Mode |
 |---|---|---|
 | `wrist_left`, `wrist_right` | Innomaker U20CAM-720P pair on the wrist | 640×480 at 30 fps, MJPG |
-| `scene_webcam` | scene webcam | 640×480 at 30 fps, MJPG |
-| `scene_d435` | Intel RealSense D435, on USB 3 | 640×480 at 30 fps, color + depth |
+| `scene_d435` | Intel RealSense D435, on USB 3. The only scene camera | 640×480 at 30 fps, color + depth |
+
+The scene webcam was dropped on 2026-12-18: the D435 already gives the scene view and depth. The loader
+still accepts extra cameras in the file, so one can be added back for a later project.
 
 ## Rules the loader enforces
 
@@ -21,7 +23,7 @@ LeRobot's camera string.
   - Quote the RealSense serial. YAML reads an unquoted `036522072133` as an octal number, which changes the
     value.
 - **Placeholders:** the committed template's `SET_ME` entries are refused until they're filled in.
-- **Required cameras:** all four names must be present.
+- **Required cameras:** all three names must be present.
 - **RealSense:** the D435 needs its serial number.
 - **Mode:** `fp-lerobot-cameras` refuses a mode that differs from the one the camera's intrinsics in
   `data/calibration/<name>.yaml` were calibrated at (`check_against_calibration`).
@@ -54,7 +56,7 @@ Waiting for the hardware: Plan 1 Task 4, Steps 5–6. Match the two arms' poses,
 
 | Check | Expected | Measured |
 |---|---|---|
-| Loop rate with four cameras (LeRobot loop timing log) | ≥ 29 Hz | — |
+| Loop rate with three cameras (LeRobot loop timing log) | ≥ 29 Hz | — |
 | Camera timeouts / USB errors | none | — |
 
 ## Open question

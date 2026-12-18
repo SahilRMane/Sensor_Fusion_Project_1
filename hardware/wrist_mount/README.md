@@ -1,25 +1,36 @@
 # Wrist sensor mount
 
-Holds the two Innomaker U20CAM-720P boards (stereo pair) and the IMU on the Elbo gripper. It uses
-the same slide-in foot and M3 screws as ElRobot's own camera mount. The ESP32-S3-Zero that reads the
-IMU goes in one of two places:
+Holds the two Innomaker U20CAM-720P boards (stereo pair) and the INMP441 microphone on the Elbo gripper.
+It uses the same slide-in foot and M3 screws as ElRobot's own camera mount. The piezo disc sits on a jaw,
+not on the mount. The ESP32-S3-Zero that reads the microphone and the piezo goes in one of two places:
 
-| | A: on the mount | B: on the forearm (recommended) |
+| | A: on the mount (recommended) | B: on the forearm |
 |---|---|---|
 | Printed parts | `wrist_mount_A_esp_on_mount` | `wrist_mount_B_esp_on_forearm` + `forearm_esp_cradle` |
-| Across the wrist joints | 3 USB cables | 2 USB cables + a 4-wire I²C cable (~40 cm) |
+| Across the wrist joints | 3 USB cables | 2 USB cables + 7 thin wires (5 microphone, 2 piezo), ~40–50 cm |
+| Piezo wire (weak analog signal) | ~15 cm | ~50 cm, past the servos |
 
-Concept only: measure the camera board (32 mm square, holes on a 27 mm square assumed) before printing.
+A is recommended because the piezo is the study's main cue for finding the rice cup, and a long
+high-impedance wire past the servo motors picks up noise. B is the fallback if the third USB cable
+hinders the wrist.
+
+v2 (2026-12-18) removes the IMU, which was dropped from the study, with its bosses, inserts and rail.
+
+Concept only: measure the camera board (32 mm square, holes on a 27 mm square assumed; the vendor's
+drawing suggests about 28 mm) before printing.
 
 ## How each board is held (no glue)
 
 - **Camera boards:** M2×6 self-tapping screws, 4 per board, as on ElRobot's mount.
-- **IMU (Adafruit LSM6DSOX):** M2.5×6 screws into M2.5 brass heat-set inserts in two bosses, plus a rail
-  under the lower edge so the board can't rock. Connect it with the STEMMA QT plug; don't solder headers.
+- **Microphone (INMP441 breakout, round 14 mm assumed):** removable double-sided foam tape on the back
+  of the plate. The sound port, on the flat side of the board, sits over a 3 mm hole through the plate,
+  so the microphone listens forward, toward the jaws. Punch a hole in the tape so it does not cover the port.
 - **ESP32-S3-Zero:** it has no mounting holes. Four corner tabs locate it, and removable double-sided
   foam tape holds it.
+- **Piezo disc (27 mm):** thin plain double-sided tape, brass side on a flat part of a jaw's outer face.
+  No foam: the disc senses vibration through the jaw. Leave a slack loop in its wire, because the jaw slides.
 - **Forearm cradle (B):** one 12 mm × 200 mm hook-and-loop strap goes through the groove underneath and
-  around the forearm. No holes in the arm. A small zip tie through the lip relieves strain on the IMU cable.
+  around the forearm. No holes in the arm. A small zip tie through the lip relieves strain on the sensor cable.
 
 ## Build and check
 
@@ -31,13 +42,13 @@ pixi run -e cad python hardware/wrist_mount/tools/export_web.py   # build/web/mo
 ```
 
 `tools/check_motion.py` sweeps every joint through its URDF limits and flags any pose where a new part
-comes within 2 mm of the arm. Results for v1: no contact anywhere. The mount comes closest to the wrist
-link, 10.7 mm (ElRobot's stock mount: 9.0 mm). The cradle keeps 0.7 mm from the upper arm at the
-elbow's −100° end stop, where the bare forearm itself is 2.1 mm away.
+comes within 2 mm of the arm. Results for v2: no contact anywhere. The mount comes closest to the wrist
+link, 10.8 mm (ElRobot's stock mount: 9.0 mm), and to the forearm, 11.5 mm. The cradle keeps 0.7 mm
+from the upper arm at the elbow's −100° end stop, where the bare forearm itself is 2.1 mm away.
 
-The check changed the design. In v0 the IMU sat below the cameras. The plate leans back 25°, so that
-band moved the plate's lower edge toward the wrist link and touched it during gripper roll. In v1 the
-band is above the cameras. Set `BAND_AT = "below"` in `wrist_mount.py` to reproduce the contact.
+The check changed the design. In v0 the band for the small boards sat below the cameras. The plate leans
+back 25°, so that band moved the plate's lower edge toward the wrist link and touched it during gripper
+roll. Since v1 the band is above the cameras. Set `BAND_AT = "below"` in `wrist_mount.py` to reproduce the contact.
 
 ## Frames and sources
 

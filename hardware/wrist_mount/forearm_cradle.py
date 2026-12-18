@@ -19,7 +19,7 @@ from wrist_mount import ESP32, TAB, TRAY_GAP, corner_tabs, esp32_board
 
 BASE = (28.0, 30.0, 3.5)  # along the forearm, across it, thickness; the free face is 28 x 36 mm
 STRAP = (13.0, 1.6)  # groove for a 12 mm hook-and-loop strap: width (along the forearm), depth
-TIE_SLOT = (5.0, 2.0)  # slot in the wrist-side lip for a small zip tie: strain relief for the IMU cable
+TIE_SLOT = (5.0, 2.0)  # slot in the wrist-side lip for a small zip tie: strain relief for the sensor cable
 
 
 def cradle() -> cq.Workplane:
@@ -28,7 +28,7 @@ def cradle() -> cq.Workplane:
     # Strap groove across the underside (the strap wraps around the forearm's cross-section).
     body = body.cut(cq.Workplane("XY").rect(STRAP[0], W + 2).extrude(STRAP[1]))
     body = body.union(corner_tabs(ESP32[0], ESP32[1]).translate((0, 0, H)))
-    # Lip on the wrist side (-x) with a slot, so the IMU cable can be tied down before it reaches the board.
+    # Lip on the wrist side (-x) with a slot, so the microphone and piezo cable can be tied down before it reaches the board.
     lip = cq.Workplane("XY").center(-L / 2 + 1.5, 0).rect(3.0, 12.0).extrude(H + 5.0).edges("|X and >Z").fillet(1.2)
     slot = cq.Workplane("YZ").workplane(offset=-L / 2 - 1).center(0, H + 2.5).rect(*TIE_SLOT).extrude(5.0)
     return body.union(lip).cut(slot)

@@ -1,9 +1,8 @@
-# The four study cameras. Fill in from `pixi run fp-list-cameras` (Plan 1 Task 4, Step 5).
+# The three study cameras: the wrist stereo pair and the D435 (the only scene camera). Fill in from `pixi run fp-list-cameras` (Plan 1 Task 4, Step 5).
 # Only /dev/v4l/by-id or /dev/v4l/by-path paths: /dev/videoN changes when a camera is replugged.
 # If only one U20CAM shows under by-id with both plugged in, use by-path for both (each is tied to a USB port).
 # Quote the RealSense serial. The SET_ME placeholders are refused until filled in.
 # Then: s=$(pixi run -q fp-lerobot-cameras config/cameras.yaml) && echo "ELBO_CAMERAS=\"$s\"" >> elbo_lerobot/local.env
 wrist_left: {kind: opencv, device: /dev/v4l/by-path/SET_ME_wrist_left-video-index0, width: 640, height: 480, fps: 30}
 wrist_right: {kind: opencv, device: /dev/v4l/by-path/SET_ME_wrist_right-video-index0, width: 640, height: 480, fps: 30}
-scene_webcam: {kind: opencv, device: /dev/v4l/by-id/SET_ME_scene_webcam-video-index0, width: 640, height: 480, fps: 30}
 scene_d435: {kind: intelrealsense, serial: "SET_ME", width: 640, height: 480, fps: 30, use_depth: true}

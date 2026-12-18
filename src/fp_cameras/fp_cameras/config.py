@@ -1,4 +1,4 @@
-"""config/cameras.yaml: the four study cameras, by stable device path, and the LeRobot string built from it.
+"""config/cameras.yaml: the three study cameras (two on the wrist, the D435 on the scene), by stable device path, and the LeRobot string built from it.
 
 The YAML maps each camera name to its fields:
 
@@ -13,7 +13,7 @@ from typing import Literal
 
 import yaml
 
-REQUIRED = ("wrist_left", "wrist_right", "scene_webcam", "scene_d435")
+REQUIRED = ("wrist_left", "wrist_right", "scene_d435")
 STABLE_PREFIXES = ("/dev/v4l/by-id/", "/dev/v4l/by-path/")
 
 
