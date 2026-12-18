@@ -4,7 +4,7 @@ The study repository holds two submodules, both forks on branch `find-and-pour`:
 
 | Submodule | Fork | Upstream | Commit at bring-up |
 |---|---|---|---|
-| `elbo/` | SahilRMane/elbo | AtharvaBhorpe/elbo | 067cb5b (= upstream main) |
+| `elbo/` | SahilRMane/elbo | AtharvaBhorpe/elbo | 738ec32 (upstream 067cb5b + Ninja fix) |
 | `elbo_lerobot/` | SahilRMane/elbo_lerobot | AtharvaBhorpe/elbo_lerobot | a2919f0 (upstream a3b6f31 + 1 fix) |
 
 ## Set up
@@ -21,7 +21,7 @@ printf 'ELBO_ROS_WS=%s/elbo\n' "$PWD" > elbo_lerobot/local.env   # plus the devi
 | Command | Result |
 |---|---|
 | `pixi run test-py` | 5 passed |
-| `pixi run elbo test` | colcon: 6 packages, 125 tests, 0 errors, 0 failures |
+| `pixi run elbo test` | colcon: 6 packages, 126 tests, 0 errors, 0 failures (125 before the Ninja test) |
 | `pixi run lr test` | 11 passed |
 
 Project env: LeRobot 0.7.0, MuJoCo 3.17.0, OpenCV 4.13.0, Python 3.12, ROS 2 Jazzy (robostack).

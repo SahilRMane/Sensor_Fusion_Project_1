@@ -37,7 +37,7 @@ compiler detection once the generator fails.
 **How we found it:** `which make gcc` on the system printed nothing. Listing `.pixi/envs/default/bin` showed
 `ninja` and the conda compilers.
 
-**Fix:** set `CMAKE_GENERATOR=Ninja`. It's made permanent in `elbo/pixi.toml` (`[activation.env]`) in Task 2,
+**Fix:** set `CMAKE_GENERATOR=Ninja`. It's now permanent in `elbo/pixi.toml` (`[activation.env]`, fork commit 738ec32),
 so a clean machine builds without system packages. **Lesson:** a "reproducible" environment is only proven
 on a machine that has nothing else installed.
 
