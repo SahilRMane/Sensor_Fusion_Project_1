@@ -29,34 +29,68 @@ class CameraConfig:
     use_depth: bool = False
 
 
+FIELDS = {
+    "opencv": {"kind": str, "device": str, "width": int, "height": int, "fps": int},
+    "intelrealsense": {"kind": str, "serial": str, "width": int, "height": int, "fps": int, "use_depth": bool},
+}
+OPTIONAL = {"use_depth"}
+
+
+def _check_entry(name: str, fields) -> None:
+    if not isinstance(fields, dict):
+        raise ValueError(f"{name}: expected a mapping of fields, got {fields!r}")
+    kind = fields.get("kind")
+    if kind not in FIELDS:
+        raise ValueError(f"{name}: kind {kind!r} is not opencv or intelrealsense")
+    allowed = FIELDS[kind]
+    unknown = sorted(set(fields) - set(allowed))
+    if unknown:
+        raise ValueError(f"{name}: unknown fields {', '.join(unknown)} (a {kind} camera has {', '.join(allowed)})")
+    missing = sorted(set(allowed) - set(fields) - OPTIONAL)
+    if missing:
+        raise ValueError(f"{name}: missing fields {', '.join(missing)}")
+    for key, value in fields.items():
+        # bool is an int in Python: check it explicitly so `fps: true` and `use_depth: 1` are refused.
+        if not isinstance(value, allowed[key]) or (allowed[key] is int and isinstance(value, bool)):
+            hint = " (quote it: YAML reads unquoted digits as a number, a leading 0 as octal)" if key == "serial" else ""
+            raise ValueError(f"{name}: {key} must be a {allowed[key].__name__}, got {value!r}{hint}")
+        if isinstance(value, str) and "SET_ME" in value:
+            raise ValueError(f"{name}: {key} is still the SET_ME placeholder (fill it in from fp-list-cameras)")
+
+
 def load_camera_config(path: Path) -> dict[str, CameraConfig]:
     raw = yaml.safe_load(Path(path).read_text()) or {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: expected a mapping of camera names")
     missing = [name for name in REQUIRED if name not in raw]
     if missing:
         raise ValueError(f"{path}: missing cameras {', '.join(missing)}")
     cams = {}
     for name, fields in raw.items():
+        _check_entry(name, fields)
         cam = CameraConfig(
             name=name,
             kind=fields["kind"],
             device=fields.get("device"),
-            serial=None if fields.get("serial") is None else str(fields["serial"]),
-            width=int(fields["width"]),
-            height=int(fields["height"]),
-            fps=int(fields["fps"]),
-            use_depth=bool(fields.get("use_depth", False)),
+            serial=fields.get("serial"),
+            width=fields["width"],
+            height=fields["height"],
+            fps=fields["fps"],
+            use_depth=fields.get("use_depth", False),
         )
-        if cam.kind == "opencv":
-            if not cam.device or not cam.device.startswith(STABLE_PREFIXES):
-                raise ValueError(
-                    f"{name}: device {cam.device!r} must be a by-id or by-path path (/dev/videoN changes on replug)"
-                )
-        elif cam.kind == "intelrealsense":
-            if not cam.serial:
-                raise ValueError(f"{name}: a RealSense camera needs its serial (see fp-list-cameras)")
-        else:
-            raise ValueError(f"{name}: kind {cam.kind!r} is not opencv or intelrealsense")
+        if cam.kind == "opencv" and not cam.device.startswith(STABLE_PREFIXES):
+            raise ValueError(
+                f"{name}: device {cam.device!r} must be a by-id or by-path path (/dev/videoN changes on replug)"
+            )
+        if cam.kind == "intelrealsense" and not cam.serial:
+            raise ValueError(f"{name}: a RealSense camera needs its serial (see fp-list-cameras)")
         cams[name] = cam
+    by_device: dict[str, str] = {}
+    for cam in cams.values():
+        if cam.device in by_device:
+            raise ValueError(f"{by_device[cam.device]} and {cam.name} use the same device {cam.device}")
+        if cam.device:
+            by_device[cam.device] = cam.name
     return cams
 
 
@@ -92,4 +126,6 @@ def to_lerobot_cameras(cams: dict[str, CameraConfig]) -> str:
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("usage: fp-lerobot-cameras config/cameras.yaml")
-    print(to_lerobot_cameras(load_camera_config(Path(sys.argv[1]))))
+    cams = load_camera_config(Path(sys.argv[1]))
+    check_against_calibration(cams, Path("data/calibration"))  # run from the project root, as pixi tasks are
+    print(to_lerobot_cameras(cams))
