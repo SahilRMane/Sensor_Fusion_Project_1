@@ -81,3 +81,20 @@ ELBO_ROS_WS = "$PIXI_PROJECT_ROOT/elbo"  # the Elbo submodule, not ~/Projects/el
 test-py = "pytest tests src -q"
 elbo = "bash scripts/in-submodule elbo/pixi.toml"  # pass-through: `pixi run elbo test`
 lr = "bash scripts/in-submodule elbo_lerobot/pixi.toml"  # pass-through: `pixi run lr teleoperate`
+
+# Printed parts (hardware/): parametric CadQuery models, mesh checks and renders. Separate from the ROS env.
+[feature.cad.dependencies]
+python = "3.12.*"
+cadquery = ">=2.8,<3"
+trimesh = ">=4,<6"
+matplotlib = ">=3.8,<4"
+rtree = "*"
+shapely = ">=2,<3"
+networkx = ">=3,<4"
+scipy = ">=1.11,<2"
+
+[feature.cad.pypi-dependencies]
+manifold3d = ">=3,<4"
+
+[environments]
+cad = { features = ["cad"], no-default-feature = true }
