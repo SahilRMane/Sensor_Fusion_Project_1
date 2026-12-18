@@ -1,0 +1,3 @@
+[console_scripts]
+fp-lerobot-cameras = fp_cameras.config:main
+fp-list-cameras = fp_cameras.list_cameras:main

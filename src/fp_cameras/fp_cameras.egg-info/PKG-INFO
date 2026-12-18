@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: fp_cameras
+Version: 0.1.0
+Summary: Find and pour: stable camera configuration and the LeRobot camera string
+Requires-Python: >=3.12
+Requires-Dist: pyyaml

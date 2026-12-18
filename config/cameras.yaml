@@ -1,0 +1,8 @@
+# The four study cameras. Fill in from `pixi run fp-list-cameras` (Plan 1 Task 4, Step 5).
+# Only /dev/v4l/by-id or /dev/v4l/by-path paths: /dev/videoN changes when a camera is replugged.
+# If both U20CAMs show the same by-id name, use their by-path entries (each is tied to one USB port).
+# Then: ELBO_CAMERAS="$(pixi run -q fp-lerobot-cameras config/cameras.yaml)" in elbo_lerobot/local.env.
+wrist_left: {kind: opencv, device: /dev/v4l/by-path/SET_ME_wrist_left-video-index0, width: 640, height: 480, fps: 30}
+wrist_right: {kind: opencv, device: /dev/v4l/by-path/SET_ME_wrist_right-video-index0, width: 640, height: 480, fps: 30}
+scene_webcam: {kind: opencv, device: /dev/v4l/by-id/SET_ME_scene_webcam-video-index0, width: 640, height: 480, fps: 30}
+scene_d435: {kind: intelrealsense, serial: "SET_ME", width: 640, height: 480, fps: 30, use_depth: true}

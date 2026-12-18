@@ -60,6 +60,7 @@ opencv = ">=4.9,<4.14"  # lerobot 0.7.0 needs opencv-python-headless <4.14; the 
 [pypi-dependencies]
 lerobot = { version = "==0.7.0", extras = ["feetech", "intelrealsense"] }
 lerobot_robot_elbo = { path = "elbo_lerobot/plugin", editable = true }  # registers elbo_follower and elbo_leader
+fp_cameras = { path = "src/fp_cameras", editable = true }
 mujoco = ">=3.2,<4"
 scipy = ">=1.11,<2"
 pyrealsense2 = "*"

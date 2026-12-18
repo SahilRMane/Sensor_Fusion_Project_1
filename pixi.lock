@@ -815,6 +815,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-yaml-cpp-vendor-9.0.1-np2py312h2ed9cc7_21.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zstd-image-transport-4.0.7-np2py312h2ed9cc7_21.conda
       - pypi: ./elbo_lerobot/plugin
+      - pypi: ./src/fp_cameras
       - pypi: https://files.pythonhosted.org/packages/01/6c/834a108d51491480553a08a61d15578c39d1bb20f1c104768d7394da98a4/glfw-2.11.1-py2.py3-none-manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl
@@ -15397,6 +15398,11 @@ packages:
   timestamp: 1788266168348
 - pypi: ./elbo_lerobot/plugin
   name: lerobot-robot-elbo
+  requires_python: '>=3.12'
+- pypi: ./src/fp_cameras
+  name: fp-cameras
+  requires_dist:
+  - pyyaml
   requires_python: '>=3.12'
 - pypi: https://files.pythonhosted.org/packages/01/6c/834a108d51491480553a08a61d15578c39d1bb20f1c104768d7394da98a4/glfw-2.11.1-py2.py3-none-manylinux_2_28_x86_64.whl
   name: glfw
