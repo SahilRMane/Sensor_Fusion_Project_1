@@ -40,3 +40,73 @@ compiler detection once the generator fails.
 **Fix:** set `CMAKE_GENERATOR=Ninja`. It's made permanent in `elbo/pixi.toml` (`[activation.env]`) in Task 2,
 so a clean machine builds without system packages. **Lesson:** a "reproducible" environment is only proven
 on a machine that has nothing else installed.
+
+### 3. Two packages that both want to own OpenCV
+
+**Symptom:** `pixi install` reported `lerobot==0.7.0 depends on opencv-python-headless>=4.9.0,<4.14.0 and opencv-python-headless==5.0.0`.
+
+**Cause:** pixi solves conda packages first, then PyPI packages. The ROS packages pulled conda's OpenCV, and
+the solver took the newest version, 5.0. pixi maps conda `opencv` to the PyPI name, so to the PyPI solver
+`opencv-python-headless==5.0.0` was already installed and fixed. LeRobot can't accept 5.0.
+
+**How we found the version to use:** `elbo/pixi.lock` has the same robostack packages and resolved
+`libopencv-4.13.0`.
+
+**Fix:** `opencv = ">=4.9,<4.14"` in the project's conda dependencies. **Lesson:** in a mixed conda and PyPI
+environment, a PyPI conflict is often fixed by a pin on the conda side.
+
+### 4. A dependency that is imported but not declared
+
+**Symptom:** `ModuleNotFoundError: No module named 'foxglove'` when the test imported `lerobot_robot_elbo`.
+
+**Cause:** the plugin's `twin.py` imports `foxglove`. The plugin's `pyproject.toml` doesn't list it. Only
+`elbo_lerobot/pixi.toml` does, so the plugin works in that environment and nowhere else.
+
+**Fix:** `foxglove-sdk` in the project's PyPI dependencies, with the same pin. **Lesson:** an editable
+install brings the code with it, not the dependencies of the environment it came from.
+
+### 5. A nested `pixi run` leaks the outer environment
+
+**Symptoms**, all from the same cause:
+- **(a)** `pixi run elbo test` passed, but reported **21** tests where 125 were expected. The CMake output
+  said `The Python module 'pytest' was not found`, even though pytest is installed in elbo's environment.
+- **(b)** `pixi run lr test` couldn't build `evdev`: the build log showed it compiling with **this project's**
+  `gcc`.
+
+**How we found it:**
+1. CMake had found the right Python (`_Python3_EXECUTABLE` in `CMakeCache.txt`).
+2. `python -c "import pytest"` worked. The check ament actually runs (`ament_has_pytest.cmake`) is
+   `python -m pytest --version`.
+3. Run nested, that command failed with `No module named 'huggingface_hub._pytest_plugin'`.
+4. Printing `PYTHONPATH` inside the nested run showed both environments' `site-packages`.
+
+**Cause:** robostack activation sets `PYTHONPATH`, and a nested `pixi run` adds its own entries but keeps
+the outer ones. Then:
+- At startup, pytest loads every `pytest11` plugin entry it can see. It found one from the project
+  environment's newer `huggingface_hub`, but the import resolved to elbo's older copy, which has no such
+  module. So pytest crashed, and ament registered no Python tests at all: the build passed with 104 tests
+  missing.
+- In the same way, the outer `PATH` put the project's `gcc` in front of the build.
+
+**Fix:**
+- `scripts/in-submodule` removes the project's activation variables and its bin folder before it calls the
+  submodule's pixi.
+- `evdev` now comes prebuilt from conda-forge.
+- After the fix, the elbo build folders had to be deleted, because CMake had cached "no pytest".
+- `test_submodule_tasks_run_without_the_project_env` guards the fix.
+
+**Lesson:** a test count that drops while everything passes is a failure. Compare counts with the baseline,
+not only the exit code. (`pixi run --clean-env` is too strong here: it removes `PATH` too, so even `bash` is
+not found.)
+
+### 6. An env override that never applied
+
+**Symptom:** `ELBO_ROS_WS` set in `elbo_lerobot/local.env` was ignored. The twin test read
+`~/Projects/elbo/...`.
+
+**Cause:** pixi applies `[activation.env]` **after** the `[activation] scripts`. The value in `pixi.toml`
+always won.
+
+**Fix:** the default moved into `scripts/local_env.sh`, after `local.env` is loaded, as
+`${ELBO_ROS_WS:-$HOME/Projects/elbo}`. We checked both cases: with `local.env` it gives the submodule
+path, and without it, `~/Projects/elbo`.

@@ -1,0 +1,43 @@
+# 01 · Workspace
+
+The study repository holds two submodules, both forks on branch `find-and-pour`:
+
+| Submodule | Fork | Upstream | Commit at bring-up |
+|---|---|---|---|
+| `elbo/` | SahilRMane/elbo | AtharvaBhorpe/elbo | 067cb5b (= upstream main) |
+| `elbo_lerobot/` | SahilRMane/elbo_lerobot | AtharvaBhorpe/elbo_lerobot | a2919f0 (upstream a3b6f31 + 1 fix) |
+
+## Set up
+
+```bash
+git clone --recurse-submodules https://github.com/SahilRMane/Sensor_Fusion_Project_1.git
+cd Sensor_Fusion_Project_1
+pixi install
+printf 'ELBO_ROS_WS=%s/elbo\n' "$PWD" > elbo_lerobot/local.env   # plus the device paths, see local.env.example
+```
+
+## Baselines (2026-12-18, no arm connected)
+
+| Command | Result |
+|---|---|
+| `pixi run test-py` | 5 passed |
+| `pixi run elbo test` | colcon: 6 packages, 125 tests, 0 errors, 0 failures |
+| `pixi run lr test` | 11 passed |
+
+Project env: LeRobot 0.7.0, MuJoCo 3.17.0, OpenCV 4.13.0, Python 3.12, ROS 2 Jazzy (robostack).
+
+## Pass-through tasks
+
+`pixi run elbo <task>` and `pixi run lr <task>` run a submodule's own task in its own environment, through
+`scripts/in-submodule`. That script removes this project's activation (PYTHONPATH, ROS and CMake paths, its
+bin folder) first: a plain nested `pixi run` keeps it, and two environments mix. See
+[week-01 learning notes](../learning/week-01.md), errors 3–5.
+
+## Fixes made during bring-up
+
+- **Project `pixi.toml`:**
+  - `opencv <4.14` pinned on the conda side. LeRobot 0.7.0 needs `opencv-python-headless <4.14`, and the robostack solve otherwise picks 5.0.
+  - `foxglove-sdk` added, because the plugin's `twin.py` imports it without declaring it.
+- **`elbo_lerobot` fork (a2919f0):**
+  - `ELBO_ROS_WS` is now set in `local.env`. Before, pixi applied `[activation.env]` after the scripts, so `local.env` could not override it.
+  - `evdev` now comes prebuilt from conda-forge, so it no longer needs a C compiler.

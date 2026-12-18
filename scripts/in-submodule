@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run a submodule's pixi task (or command) without this project's environment leaking into it.
+# Usage: scripts/in-submodule <manifest> <task-or-command> [args...]
+# A nested `pixi run` keeps the outer activation: this project's PYTHONPATH, ROS paths and bin folder would
+# mix two environments (seen: elbo's ROS pytests dropped, evdev built with this env's compiler).
+set -euo pipefail
+manifest="$1"
+shift
+pixi="${PIXI_EXE:-pixi}"
+if [ -n "${CONDA_PREFIX:-}" ]; then
+  PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v -F "$CONDA_PREFIX" | paste -sd: -)"
+fi
+exec env -u PYTHONPATH -u AMENT_PREFIX_PATH -u CMAKE_PREFIX_PATH -u LD_LIBRARY_PATH -u LIBRARY_PATH \
+  -u CONDA_PREFIX -u CONDA_DEFAULT_ENV -u CONDA_SHLVL -u ROS_ETC_DIR -u XML_CATALOG_FILES \
+  PATH="$PATH" "$pixi" run --manifest-path "$manifest" "$@"

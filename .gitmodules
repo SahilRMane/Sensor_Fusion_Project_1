@@ -1,0 +1,8 @@
+[submodule "elbo"]
+	path = elbo
+	url = https://github.com/SahilRMane/elbo.git
+	branch = find-and-pour
+[submodule "elbo_lerobot"]
+	path = elbo_lerobot
+	url = https://github.com/SahilRMane/elbo_lerobot.git
+	branch = find-and-pour

@@ -1,0 +1,10 @@
+.pixi/
+build/
+install/
+log/
+data/raw/
+data/calib_views/
+outputs/
+datasets/
+__pycache__/
+.pytest_cache/

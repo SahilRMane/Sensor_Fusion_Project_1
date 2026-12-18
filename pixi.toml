@@ -1,0 +1,82 @@
+[workspace]
+name = "find-and-pour"
+version = "0.1.0"
+description = "Find and pour: a multimodal sensor-fusion manipulation study on the Elbo arm"
+channels = ["https://prefix.dev/robostack-jazzy", "conda-forge"]
+platforms = ["linux-64"]
+
+# The same robostack packages as elbo/pixi.toml, so the study's ROS nodes build against the same stack.
+[dependencies]
+python = "3.12.*"
+colcon-common-extensions = "*"
+ros-jazzy-ros-workspace = "*"
+ros-jazzy-ros2launch = "*"
+ros-jazzy-ament-cmake = "*"
+ros-jazzy-ament-cmake-pytest = "*"
+ros-jazzy-ament-cmake-gtest = "*"
+ros-jazzy-controller-manager = "*"
+ros-jazzy-hardware-interface = "*"
+ros-jazzy-joint-state-broadcaster = "*"
+ros-jazzy-joint-trajectory-controller = "*"
+ros-jazzy-joint-state-publisher-gui = "*"
+ros-jazzy-launch = "*"
+ros-jazzy-launch-ros = "*"
+ros-jazzy-moveit = "*"
+ros-jazzy-moveit-servo = "2.12.4.*"
+ros-jazzy-moveit-resources-panda-moveit-config = "*"
+ros-jazzy-moveit-configs-utils = "*"
+ros-jazzy-moveit-planners-ompl = "*"
+ros-jazzy-joy = "*"
+ros-jazzy-robot-state-publisher = "*"
+ros-jazzy-rclcpp = "*"
+ros-jazzy-rclcpp-lifecycle = "*"
+ros-jazzy-pluginlib = "*"
+ros-jazzy-rviz2 = "*"
+ros-jazzy-ros-testing = "*"
+ros-jazzy-urdf = "*"
+ros-jazzy-xacro = "*"
+urdfdom = "*"
+cmake = "*"
+cpp-expected = ">=1.1.0,<2"
+cxx-compiler = "*"
+fmt = "*"
+libserial = "*"
+ninja = "*"
+numpy = ">=2.0,<2.3"
+packaging = ">=24.2,<26"
+pkg-config = "*"
+pytest = ">=8,<9"
+range-v3 = ">=0.12,<0.13"
+spdlog = "*"
+yaml-cpp = "*"
+ros-jazzy-usb-cam = ">=0.8.1,<0.9"
+ros-jazzy-ament-lint-auto = ">=0.17.5,<0.18"
+ros-jazzy-ament-lint-common = ">=0.17.5,<0.18"
+ros-jazzy-camera-calibration = ">=5.0.11,<6"
+semver = ">=3.1.0,<4"  # needed by ros-jazzy-camera-calibration
+ros-jazzy-image-proc = ">=5.0.11,<6"
+opencv = ">=4.9,<4.14"  # lerobot 0.7.0 needs opencv-python-headless <4.14; the conda solve otherwise picks 5.0
+
+[pypi-dependencies]
+lerobot = { version = "==0.7.0", extras = ["feetech", "intelrealsense"] }
+lerobot_robot_elbo = { path = "elbo_lerobot/plugin", editable = true }  # registers elbo_follower and elbo_leader
+mujoco = ">=3.2,<4"
+scipy = ">=1.11,<2"
+pyrealsense2 = "*"
+mcap = ">=1.2,<2"
+foxglove-sdk = ">=0.25,<1"  # the plugin imports it (twin.py) without declaring it; same pin as elbo_lerobot
+
+[activation.env]
+ROS_DISTRO = "jazzy"
+CMAKE_PREFIX_PATH = "${CONDA_PREFIX}"
+LIBRARY_PATH = "${CONDA_PREFIX}/lib:${LIBRARY_PATH}"
+LD_LIBRARY_PATH = "${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH}"
+PYTHONNOUSERSITE = "1"
+UV_HTTP_TIMEOUT = "600"
+CMAKE_GENERATOR = "Ninja"  # the conda toolchain ships ninja, not make
+ELBO_ROS_WS = "$PIXI_PROJECT_ROOT/elbo"  # the Elbo submodule, not ~/Projects/elbo
+
+[tasks]
+test-py = "pytest tests src -q"
+elbo = "bash scripts/in-submodule elbo/pixi.toml"  # pass-through: `pixi run elbo test`
+lr = "bash scripts/in-submodule elbo_lerobot/pixi.toml"  # pass-through: `pixi run lr teleoperate`
