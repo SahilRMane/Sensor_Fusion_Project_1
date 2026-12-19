@@ -4,15 +4,21 @@ Holds the two Innomaker U20CAM-720P boards (stereo pair) and the INMP441 microph
 It uses the same slide-in foot and M3 screws as ElRobot's own camera mount. The piezo disc sits on a jaw,
 not on the mount. The ESP32-S3-Zero that reads the microphone and the piezo goes in one of two places:
 
-| | A: on the mount (recommended) | B: on the forearm |
+| | A: on the mount (chosen 2026-12-19) | B: on the forearm |
 |---|---|---|
 | Printed parts | `wrist_mount_A_esp_on_mount` | `wrist_mount_B_esp_on_forearm` + `forearm_esp_cradle` |
 | Across the wrist joints | 3 USB cables | 2 USB cables + 7 thin wires (5 microphone, 2 piezo), ~40–50 cm |
 | Piezo wire (weak analog signal) | ~15 cm | ~50 cm, past the servos |
+| Extra mass on the gripper (estimate, not weighed) | ~10 g: ESP32, its tabs, USB plug | none; ~10 g on the forearm instead |
 
-A is recommended because the piezo is the study's main cue for finding the rice cup, and a long
+A is chosen because the piezo is the study's main cue for finding the rice cup, and a long
 high-impedance wire past the servo motors picks up noise. B is the fallback if the third USB cable
 hinders the wrist.
+
+Weight: B is lighter on the wrist, but only by about 10 g. With the arm stretched out, A adds about
+0.035 N·m at the shoulder and B about 0.017 N·m. The difference is under 1% of the servo's 2.94 N·m
+stall torque; a loaded 150 g cup adds about 0.6 N·m. Tie the ESP32's USB cable to the forearm so the
+cable's weight does not hang on the wrist.
 
 v2 (2026-12-18) removes the IMU, which was dropped from the study, with its bosses, inserts and rail.
 
